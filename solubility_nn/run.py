@@ -165,11 +165,14 @@ SPLIT_GRID: tuple[RunConfig, ...] = (
 #: pretraining, no physics head, so the only thing that changes is where
 #: composition mixing happens. ``pure_component_mixing`` and
 #: ``weighted_embedding`` are the same network, so only one of them is listed.
-#: ``weighted_sum`` is absent because with everything switched off it is exactly
-#: the ``no-PCA | no-pretrain | no-physics`` run of :data:`MODEL_GRID`.
+#: ``weighted_sum`` is the architecture the rest of the thesis uses; with
+#: everything switched off it repeats the ``no-PCA | no-pretrain | no-physics``
+#: run of :data:`MODEL_GRID`, and it is listed anyway so that all five mixing
+#: schemes are reported side by side with figures of their own.
 BASELINE_ARCHITECTURES = {
     "weighted concatenation": "weighted_concat",
     "concatenated composition": "concat_composition",
+    "weighted sum": "weighted_sum",
     "shared encoder mixing": "pure_component_mixing",
     "order-invariant encoder": "order_invariant",
 }

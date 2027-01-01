@@ -152,7 +152,7 @@ The physics head helps in every pairing, and pretraining helps more than PCA doe
 
 The pattern is the expected one: interpolation in temperature or composition is easy, extrapolation in composition is not, and a solvent pair the model has never seen is hardest of all — water + NMP drops to R² = 0.10. The acetone + toluene split has a low RMSE but a weak R², which happens when the held-out block has little variance of its own; RMSE should be read there, not R².
 
-**Descriptor-mixing baselines.** `--grid baseline` runs the architectures with PCA, pretraining and the physics head all switched off, so the only thing that changes is where composition mixing happens. The weighted-sum baseline is not in that grid because it is exactly the `no PCA / no pretraining / no physics` row above.
+**Descriptor-mixing baselines.** `--grid baseline` runs the five mixing schemes with PCA, pretraining and the physics head all switched off, so the only thing that changes is where composition mixing happens: weighted concatenation, concatenated composition, weighted sum, shared encoder mixing and the order-invariant encoder. Weighted sum is the scheme the rest of the thesis uses, so that run repeats the `no PCA / no pretraining / no physics` row above and acts as the reference point for the other four.
 
 ## Running the models
 
