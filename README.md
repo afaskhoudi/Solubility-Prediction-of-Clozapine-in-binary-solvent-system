@@ -7,7 +7,7 @@ Two ingredients drive the design:
 - **COSMO-RS / XTB pretraining.** A model is first trained on 6000 computationally generated solubility points (`combined_file_XTB.csv`), then fine-tuned on the 684 experimental points. The pretraining step can optionally carry a PCA basis fitted once on the unique solvents seen during pretraining.
 - **A physics-informed output head.** Instead of predicting log *S* directly, the network predicts the two coefficients of a van 't Hoff–type relation and the temperature is applied analytically:
 
-  $$\log S = A + \frac{B}{T}, \qquad A \in [2.5,\,6.5], \quad B \in [-2500,\,-500]$$
+  $$\log S = A + \frac{B}{T}, \qquad A \in [2,\,10], \quad B \in [-3200,\,-150]$$
 
   *A* and *B* come from a small MLP applied to the mole-fraction-weighted Mordred descriptors of the two solvents, and each is bounded through a sigmoid so the head cannot leave physically plausible ranges.
 
@@ -19,11 +19,6 @@ The ablations walk through the crossings of three switches: **PCA on/off**, **CO
 .
 ├── Clozapine_dataset.csv      # 684 experimental solubility points
 ├── combined_file_XTB.csv      # 6000 COSMO-RS/XTB points used for pretraining
-├── notebooks/
-│   ├── Baseline (No physics_NO PCA- NO pretrain).ipynb
-│   ├── Data-Driven.ipynb
-│   ├── Hybrid model.ipynb
-│   └── Model Evaluation on splits.ipynb
 ├── solubility_nn/             # the notebooks refactored into a package + config-driven runner
 │   ├── splits.py              # the seven split strategies
 │   ├── data.py                # datasets, Mordred descriptors, standardizer, unique-solvent PCA
@@ -33,9 +28,8 @@ The ablations walk through the crossings of three switches: **PCA on/off**, **CO
 │   ├── Runner.ipynb           # thin notebook that drives run.py
 │   └── PACKAGE.md
 ├── cosmo_xtb/                 # quantum-chemistry dataset generation (ORCA + xTB + openCOSMO-RS)
-│   ├── ORCA-COSMORS solubility prediction.ipynb
-│   ├── generate_cosmo_files.py      # cell 1 as a script
-│   ├── compute_solubility_grid.py   # cell 2 as a script
+│   ├── generate_cosmo_files.py      # stage 1: geometries and sigma profiles
+│   ├── compute_solubility_grid.py   # stage 2: solubility over the temperature grid
 │   ├── first_100.csv          # 100-solvent x 12-temperature grid
 │   ├── clozapine_pure_solvent_pretrain_100.csv
 │   ├── cosmo_calcs/
@@ -47,9 +41,9 @@ The ablations walk through the crossings of three switches: **PCA on/off**, **CO
     └── baseline_outputs/      # plots for the three descriptor-mixing baselines
 ```
 
-The notebooks are self-contained: each one re-declares the same utility cell (descriptor computation, splitting, models, training loop), so no local package or import path is needed. They are kept unchanged as the record of the runs that the results below come from.
+The work started as four exploratory notebooks, one per group of configurations, each re-declaring the same utility cell. `solubility_nn/` is that pipeline refactored into a package: the three switches became fields of a `RunConfig`, the eight split strategies live in one module, and the whole ablation grid runs from one loop instead of near-duplicate cells. It was checked against those notebooks — split indices, descriptor matrices, parameter values from the same seed and forward outputs all identical — so it is a reorganization, not a re-implementation. See `solubility_nn/PACKAGE.md`.
 
-`solubility_nn/` is the same pipeline refactored into a package: the three switches become fields of a `RunConfig`, the eight split strategies live in one module, and the whole ablation grid runs from one loop instead of near-duplicate cells. It was checked against the notebooks cell by cell — split indices, descriptor matrices, parameter values from the same seed and forward outputs all identical — so it is a reorganization, not a re-implementation. See `solubility_nn/PACKAGE.md`.
+The notebooks themselves were removed once the package replaced them; they remain in the git history at commit `d4b5d77` if the original cells are ever needed.
 
 ```bash
 pip install -r requirements.txt
@@ -75,17 +69,17 @@ python run.py --grid all --output-dir outputs      # run them, ~25 min on a lapt
 
 ## Generating the COSMO-RS pretraining data
 
-`cosmo_xtb/ORCA-COSMORS solubility prediction.ipynb` is the pipeline that produced the pretraining set, in two cells:
+`cosmo_xtb/` holds the pipeline that produced the pretraining set, in two stages:
 
-1. **Sigma profiles.** A grid of 100 solvents × 12 temperatures (278.15–333.15 K) is read from `first_100.csv`. For each molecule: RDKit generates 5 conformers and minimises them with MMFF (UFF fallback), the lowest-energy conformer is refined with **GFN2-xTB** (`xtb --opt --gfn 2`), and the optimised geometry goes into an **ORCA** COSMO-RS single point (`!COSMORS`, DFT BP86/def2-TZVPD). The keeper is `<name>.solute.orcacosmo`, the molecule's own sigma profile. Clozapine is run the same way, once. Runs are resumable — a molecule whose `.solute.orcacosmo` already exists is skipped — and the results are indexed in `cosmo_manifest.csv`.
-2. **Solubility solve.** For each grid row, `openCOSMO-RS` (openCOSMORS24a parameterization) gives ln γ for the clozapine/solvent pair, and the solubility follows from the fusion-property relation with ΔH_fus = 34.35 kJ/mol, T_fus = 456.43 K:
+1. **Sigma profiles** (`generate_cosmo_files.py`). A grid of 100 solvents × 12 temperatures (278.15–333.15 K) is read from `first_100.csv`. For each molecule: RDKit generates 5 conformers and minimises them with MMFF (UFF fallback), the lowest-energy conformer is refined with **GFN2-xTB** (`xtb --opt --gfn 2`), and the optimised geometry goes into an **ORCA** COSMO-RS single point (`!COSMORS`, DFT BP86/def2-TZVPD). The keeper is `<name>.solute.orcacosmo`, the molecule's own sigma profile. Clozapine is run the same way, once. Runs are resumable — a molecule whose `.solute.orcacosmo` already exists is skipped — and the results are indexed in `cosmo_manifest.csv`.
+2. **Solubility solve** (`compute_solubility_grid.py`). For each grid row, `openCOSMO-RS` (openCOSMORS24a parameterization) gives ln γ for the clozapine/solvent pair, and the solubility follows from the fusion-property relation with ΔH_fus = 34.35 kJ/mol, T_fus = 456.43 K:
 
    - *non-iterative*: infinite-dilution γ, closed form, `x = exp(-ΔH_fus/R (1/T − 1/T_fus) − ln γ∞)`
    - *iterative*: `scipy.optimize.fsolve` on the full equilibrium condition `ln γ + ln x = −ΔH_fus/R (1/T − 1/T_fus)`
 
    Mole fractions are converted to log S on the g/100 g scale via the molar masses (clozapine 326.82 g/mol), and the result is written to `clozapine_pure_solvent_pretrain_100.csv`.
 
-**This repository carries one batch of that run.** The 100-solvent batch documented here is 1200 grid rows (100 solvents × 12 temperatures). The same notebook was then run unchanged on four further solvent batches, so the full pretraining set covers **498 solvent systems × 12 temperatures** (278.15–333.15 K, 6000 rows). Merged into a single table it becomes `combined_file_XTB.csv` at the repository root, which holds 495 distinct solvent/SMILES pairs. Only the 100-solvent batch is shipped per molecule here (code, grid, manifest, sigma profiles); the remaining ~400 solvents went through exactly the same two cells.
+**This repository carries one batch of that run.** The 100-solvent batch documented here is 1200 grid rows (100 solvents × 12 temperatures). The same pipeline was then run unchanged on four further solvent batches, so the full pretraining set covers **496 solvents × 12 temperatures** (278.15–333.15 K, 6000 rows). Merged into a single table it becomes `combined_file_XTB.csv` at the repository root, which holds 496 distinct solvents and 496 distinct SMILES. Only the 100-solvent batch is shipped per molecule here (code, grid, manifest, sigma profiles); the remaining ~400 solvents went through exactly the same two scripts.
 
 Only the code, the input grid, the manifest and the resulting table of that batch are kept in the repository. ORCA's raw working files (`.gbw`, `.densities` and the rest of the per-molecule scratch — about 1.4 GB for 101 molecules) are not versioned.
 
@@ -96,17 +90,17 @@ cd cosmo_xtb
 unzip cosmo_sigma_profiles_100_solvents.zip     # creates cosmo_calcs/<name>/<name>.solute.orcacosmo
 ```
 
-Download: [`cosmo-sigma-profiles` release](https://github.com/afaskhoudi/Solubility-Prediction-of-Clozapine-in-binary-solvent-system/releases/tag/cosmo-sigma-profiles) — 101 `.solute.orcacosmo` files, 22.6 MB uncompressed, 5.2 MB zipped. The extracted layout matches `cosmo_manifest.csv`, so cell 2 needs only `opencosmorspy`.
+Download: [`cosmo-sigma-profiles` release](https://github.com/afaskhoudi/Solubility-Prediction-of-Clozapine-in-binary-solvent-system/releases/tag/cosmo-sigma-profiles) — 101 `.solute.orcacosmo` files, 22.6 MB uncompressed, 5.2 MB zipped. The extracted layout matches `cosmo_manifest.csv`, so stage 2 needs only `opencosmorspy`, no ORCA and no xtb.
 
 Regenerating them from scratch instead requires ORCA 6.x, xTB and the ORCA Python Interface (`opi`) installed. See `cosmo_xtb/requirements.txt`.
 
 ## Method
 
-**Descriptors.** 681 Mordred descriptors per solvent. Columns that are non-finite or constant in the training set are dropped (leaving 199 in the no-PCA path, 312 before PCA in the PCA path). A `TrainOnlyStandardizer` is fitted only on training rows, so no validation or test statistics leak into scaling.
+**Descriptors.** 681 Mordred descriptors per solvent. Columns that are non-finite or constant in the training set are dropped (leaving 201 in the no-PCA path, and 314 before PCA when the PCA is fitted on the generated solvents). A `TrainOnlyStandardizer` is fitted only on training rows, so no validation or test statistics leak into scaling.
 
 **PCA (optional).** One shared PCA (95 % explained variance, 61 components) is fitted on the *unique training solvents only* — each chemical contributes one row rather than one row per data point. In the pretraining variants the PCA basis and standardizer are fitted on the pretraining set and reused unchanged during fine-tuning.
 
-**Splits.** The primary evaluation holds out the **water + 2-propanol** pair entirely (103 rows) as the test set and uses `GroupShuffleSplit` on symmetric solvent-pair keys for validation, so a pair appearing in training cannot reappear in validation as B+A. Alternative splits used in the evaluation notebook: random row split, other unseen pairs (water + NMP, acetone + toluene), temperature interpolation/extrapolation, and composition interpolation/extrapolation.
+**Splits.** The primary evaluation holds out the **water + 2-propanol** pair entirely (103 rows) as the test set and uses `GroupShuffleSplit` on symmetric solvent-pair keys for validation, so a pair appearing in training cannot reappear in validation as B+A. Alternative splits: random row split, other unseen pairs (water + NMP, acetone + toluene), temperature interpolation/extrapolation, and composition interpolation/extrapolation.
 
 **Model families.**
 - Descriptor mixing baselines: weighted concatenation `[fp1·x1, fp2·x2, T]`, weighted sum `[x1·fp1 + x2·fp2, T]`, and an order-invariant shared-encoder variant that averages both concatenation orders.
@@ -115,18 +109,19 @@ Regenerating them from scratch instead requires ORCA 6.x, xTB and the ORCA Pytho
 
 **Training.** Adam, learning rate 1e-3, weight decay 1e-5, batch size 32, MSE loss, up to 600 epochs with early stopping (patience 50) on validation loss, seed 42 throughout. The hidden stack is 64 → 32 → 16 for the hybrid backbone, dropout 0.1, Tanh activations.
 
-## Notebooks
+## Configurations
 
-| Notebook | What it covers |
+| Grid | What it covers |
 |---|---|
-| `Baseline (No physics_NO PCA- NO pretrain).ipynb` | Three descriptor-mixing baselines with Mordred descriptors only: weighted concatenation, weighted sum, order-invariant shared encoder |
-| `Data-Driven.ipynb` | Ablation without the physics head: PCA × pretraining (no PCA / no pretrain, no PCA + pretrain, PCA, PCA in pretraining space, PCA + pretrain) |
-| `Hybrid model.ipynb` | Same ablation grid with the van 't Hoff head, plus a variant where PCA is re-fitted on the experimental solvents |
-| `Model Evaluation on splits.ipynb` | The final configuration (PCA + pretraining + physics head) evaluated on 8 different splits |
+| `--grid model` | The eight crossings of PCA × COSMO-RS pretraining × physics head |
+| `--grid split` | The final configuration (PCA + pretraining + physics) on eight splits: random rows, three unseen solvent pairs, temperature interpolation/extrapolation, composition interpolation/extrapolation |
+| `--grid all` | Both, sixteen runs |
+
+`python run.py --grid all --dry-run` lists them without running anything.
 
 ## Results
 
-All numbers are from the stored notebook outputs (single seed, 42). Test-set R², RMSE and MAE are in log *S* units.
+The tables below are from the original notebook runs (single seed, 42); `results/sweep_16_configurations.csv` is a later sweep of the same grid from `solubility_nn`, which lands within a few thousandths of them. Test-set R², RMSE and MAE are in log *S* units.
 
 **Ablation, fixed water + 2-propanol holdout (103 test rows):**
 
@@ -163,16 +158,19 @@ On this single holdout the configurations are close; the differences between 0.9
 
 The pattern is the expected one: interpolation is easy, extrapolation in composition and transfer to solvent pairs the model has never seen are not. The acetone + toluene split has negative R² despite a low RMSE, which happens when the held-out block has little variance of its own — RMSE should be read there, not R².
 
-## Running the notebooks
+## Running the models
 
 ```bash
 pip install -r requirements.txt
-jupyter lab            # start from the repository root
+cd solubility_nn
+python run.py --grid all --output-dir outputs
 ```
 
-The notebooks resolve `Clozapine_dataset.csv` and `combined_file_XTB.csv` relative to the working directory, so **start Jupyter from the repository root**, not from `notebooks/`. Each notebook can then be run top to bottom. A CUDA device is used when available, otherwise CPU.
+`Clozapine_dataset.csv` and `combined_file_XTB.csv` are found automatically in the repository root. All sixteen configurations take roughly 25 minutes on a laptop CPU, plus a few minutes the first time for Mordred on the 496 generated solvents, which is then cached in `outputs/descriptor_cache.npz`. A CUDA device is used when available.
 
-Pretraining variants write checkpoints (`pretrained_cosmo_model.pt`, `pretrained_pca_unique_solvents_cosmo_model.pt`, and a `.pkl` preprocessor) into their output folder; those binaries are git-ignored and regenerated on the first run.
+`outputs/results.csv` is written after each configuration, so an interrupted run keeps what it had. `solubility_nn/Runner.ipynb` does the same from a notebook if you prefer.
+
+Checkpoints (`model_*.pt`) and feature transforms (`transform_*.pkl`) are written per configuration; those binaries are git-ignored and regenerated on the first run.
 
 ## Notes and limitations
 
