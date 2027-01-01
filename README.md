@@ -152,7 +152,19 @@ The physics head helps in every pairing, and pretraining helps more than PCA doe
 
 The pattern is the expected one: interpolation in temperature or composition is easy, extrapolation in composition is not, and a solvent pair the model has never seen is hardest of all — water + NMP drops to R² = 0.10. The acetone + toluene split has a low RMSE but a weak R², which happens when the held-out block has little variance of its own; RMSE should be read there, not R².
 
-**Descriptor-mixing baselines.** `--grid baseline` runs the five mixing schemes with PCA, pretraining and the physics head all switched off, so the only thing that changes is where composition mixing happens: weighted concatenation, concatenated composition, weighted sum, shared encoder mixing and the order-invariant encoder. Weighted sum is the scheme the rest of the thesis uses, so that run repeats the `no PCA / no pretraining / no physics` row above and acts as the reference point for the other four.
+**Descriptor-mixing baselines.** `--grid baseline` runs the five mixing schemes with PCA, pretraining and the physics head all switched off, so the only thing that changes is where composition mixing happens. Same grouped-condition split, same 201 descriptors, same seed; results in `results/baseline_architectures.csv`.
+
+| Mixing scheme | Parameters | R² | RMSE | MAE |
+|---|---|---|---|---|
+| Weighted concatenation | 27 969 | 0.982 | 0.127 | 0.081 |
+| Weighted sum | 15 105 | 0.970 | 0.166 | 0.109 |
+| Concatenated composition | 28 033 | 0.960 | 0.191 | 0.121 |
+| Order-invariant encoder | 16 097 | 0.949 | 0.215 | 0.141 |
+| Shared encoder mixing | 15 841 | 0.939 | 0.236 | 0.151 |
+
+Weighted sum is the scheme the rest of the thesis uses, so its row repeats the `no PCA / no pretraining / no physics` configuration of the ablation and acts as the reference the other four are read against. Weighted concatenation beats it here, but it also carries nearly twice the parameters and loses the order symmetry: swapping solvent 1 and solvent 2 changes its prediction, which the dataset's arbitrary column order makes awkward to defend. The order-invariant encoder enforces that symmetry and pays for it.
+
+These five rows were run in a different environment from the sixteen above, so the weighted-sum row reads 0.166 where the matching ablation row reads 0.164. The gap is cross-machine variation in training, not a difference in configuration.
 
 ## Running the models
 
