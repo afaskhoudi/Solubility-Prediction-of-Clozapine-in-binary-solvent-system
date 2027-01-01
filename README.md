@@ -36,9 +36,8 @@ The ablations walk through the crossings of three switches: **PCA on/off**, **CO
 │   │   └── cosmo_manifest.csv # solvent -> sigma-profile file map
 │   └── requirements.txt
 └── results/
-    ├── *.png                  # parity plots, one per configuration / split
-    ├── sweep_16_configurations.csv  # one row per configuration, from solubility_nn
-    └── baseline_outputs/      # plots for the three descriptor-mixing baselines
+    ├── sweep_16_configurations.csv  # one row per configuration
+    └── figures/               # parity plot, loss curve and residual plot per configuration
 ```
 
 The work started as four exploratory notebooks, one per group of configurations, each re-declaring the same utility cell. `solubility_nn/` is that pipeline refactored into a package: the three switches became fields of a `RunConfig`, the eight split strategies live in one module, and the whole ablation grid runs from one loop instead of near-duplicate cells. It was checked against those notebooks — split indices, descriptor matrices, parameter values from the same seed and forward outputs all identical — so it is a reorganization, not a re-implementation. See `solubility_nn/PACKAGE.md`.
@@ -121,7 +120,9 @@ Regenerating them from scratch instead requires ORCA 6.x, xTB and the ORCA Pytho
 
 ## Results
 
-The tables below are from the original notebook runs (single seed, 42); `results/sweep_16_configurations.csv` is a later sweep of the same grid from `solubility_nn`, which lands within a few thousandths of them. Test-set R², RMSE and MAE are in log *S* units.
+`results/sweep_16_configurations.csv` and everything in `results/figures/` come from one sweep of all sixteen configurations run from `solubility_nn` (single seed, 42): a parity plot, a training-loss curve and a residual plot for each, plus `test_rmse_by_configuration.png` comparing them.
+
+The two tables below predate that sweep — they are from the original notebook runs, also seed 42. The two agree closely (composition extrapolation 0.4645 against 0.4661, PCA + pretraining + physics 0.1162 against 0.1096) but they are not the same run, so read a number from the table and a number off a figure as two runs, not one. Test-set R², RMSE and MAE are in log *S* units.
 
 **Ablation, fixed water + 2-propanol holdout (103 test rows):**
 
