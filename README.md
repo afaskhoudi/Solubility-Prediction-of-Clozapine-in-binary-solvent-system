@@ -24,8 +24,18 @@ The ablations walk through the crossings of three switches: **PCA on/off**, **CO
 │   ├── Data-Driven.ipynb
 │   ├── Hybrid model.ipynb
 │   └── Model Evaluation on splits.ipynb
+├── solubility_nn/             # the notebooks refactored into a package + config-driven runner
+│   ├── splits.py              # the seven split strategies
+│   ├── data.py                # datasets, Mordred descriptors, standardizer, unique-solvent PCA
+│   ├── model.py               # the six architectures, van 't Hoff head, training loop
+│   ├── evaluate.py            # metrics, results table, figures
+│   ├── run.py                 # RunConfig, the configuration grids, CLI
+│   ├── Runner.ipynb           # thin notebook that drives run.py
+│   └── PACKAGE.md
 ├── cosmo_xtb/                 # quantum-chemistry dataset generation (ORCA + xTB + openCOSMO-RS)
 │   ├── ORCA-COSMORS solubility prediction.ipynb
+│   ├── generate_cosmo_files.py      # cell 1 as a script
+│   ├── compute_solubility_grid.py   # cell 2 as a script
 │   ├── first_100.csv          # 100-solvent x 12-temperature grid
 │   ├── clozapine_pure_solvent_pretrain_100.csv
 │   ├── cosmo_calcs/
@@ -33,10 +43,20 @@ The ablations walk through the crossings of three switches: **PCA on/off**, **CO
 │   └── requirements.txt
 └── results/
     ├── *.png                  # parity plots, one per configuration / split
+    ├── sweep_16_configurations.csv  # one row per configuration, from solubility_nn
     └── baseline_outputs/      # plots for the three descriptor-mixing baselines
 ```
 
-The notebooks are self-contained: each one re-declares the same utility cell (descriptor computation, splitting, models, training loop), so no local package or import path is needed. They are kept as the record of the runs, not refactored.
+The notebooks are self-contained: each one re-declares the same utility cell (descriptor computation, splitting, models, training loop), so no local package or import path is needed. They are kept unchanged as the record of the runs that the results below come from.
+
+`solubility_nn/` is the same pipeline refactored into a package: the three switches become fields of a `RunConfig`, the eight split strategies live in one module, and the whole ablation grid runs from one loop instead of near-duplicate cells. It was checked against the notebooks cell by cell — split indices, descriptor matrices, parameter values from the same seed and forward outputs all identical — so it is a reorganization, not a re-implementation. See `solubility_nn/PACKAGE.md`.
+
+```bash
+pip install -r requirements.txt
+cd solubility_nn
+python run.py --grid all --dry-run                 # list the 16 configurations
+python run.py --grid all --output-dir outputs      # run them, ~25 min on a laptop CPU
+```
 
 ## Data
 
