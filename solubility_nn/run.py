@@ -161,10 +161,37 @@ SPLIT_GRID: tuple[RunConfig, ...] = (
     ),
 )
 
+#: The descriptor-mixing baselines: plain Mordred descriptors, no PCA, no
+#: pretraining, no physics head, so the only thing that changes is where
+#: composition mixing happens. ``pure_component_mixing`` and
+#: ``weighted_embedding`` are the same network, so only one of them is listed.
+#: ``weighted_sum`` is absent because with everything switched off it is exactly
+#: the ``no-PCA | no-pretrain | no-physics`` run of :data:`MODEL_GRID`.
+BASELINE_ARCHITECTURES = {
+    "weighted concatenation": "weighted_concat",
+    "concatenated composition": "concat_composition",
+    "shared encoder mixing": "pure_component_mixing",
+    "order-invariant encoder": "order_invariant",
+}
+
+BASELINE_GRID: tuple[RunConfig, ...] = tuple(
+    RunConfig(
+        name=f"baseline: {label}",
+        architecture=architecture,
+        split="grouped_condition",
+        use_pca=False,
+        descriptor_fit="experimental",
+        transfer_weights=False,
+        physics=False,
+    )
+    for label, architecture in BASELINE_ARCHITECTURES.items()
+)
+
 GRIDS = {
     "model": MODEL_GRID,
     "split": SPLIT_GRID,
-    "all": MODEL_GRID + SPLIT_GRID,
+    "baseline": BASELINE_GRID,
+    "all": MODEL_GRID + SPLIT_GRID + BASELINE_GRID,
 }
 
 

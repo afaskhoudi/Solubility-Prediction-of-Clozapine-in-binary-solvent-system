@@ -95,7 +95,7 @@ Regenerating them from scratch instead requires ORCA 6.x, xTB and the ORCA Pytho
 
 ## Method
 
-**Descriptors.** 681 Mordred descriptors per solvent. Columns that are non-finite or constant in the training set are dropped (leaving 201 in the no-PCA path, and 314 before PCA when the PCA is fitted on the generated solvents). A `TrainOnlyStandardizer` is fitted only on training rows, so no validation or test statistics leak into scaling.
+**Descriptors.** 681 Mordred descriptors per solvent. Columns that are non-finite or constant in the training set are dropped (leaving 201 when fitted on the experimental training rows, 314 when fitted on the 496 generated solvents). A `TrainOnlyStandardizer` is fitted only on training rows, so no validation or test statistics leak into scaling.
 
 **PCA (optional).** One shared PCA (95 % explained variance, 61 components) is fitted on the *unique training solvents only* — each chemical contributes one row rather than one row per data point. In the pretraining variants the PCA basis and standardizer are fitted on the pretraining set and reused unchanged during fine-tuning.
 
@@ -120,44 +120,39 @@ Regenerating them from scratch instead requires ORCA 6.x, xTB and the ORCA Pytho
 
 ## Results
 
-`results/sweep_16_configurations.csv` and everything in `results/figures/` come from one sweep of all sixteen configurations run from `solubility_nn` (single seed, 42): a parity plot, a training-loss curve and a residual plot for each, plus `test_rmse_by_configuration.png` comparing them.
+Every number below comes from one sweep of the sixteen configurations run from `solubility_nn`, single seed 42, recorded in `results/sweep_16_configurations.csv`. `results/figures/` holds a parity plot, a training-loss curve and a residual plot for each, plus `test_rmse_by_configuration.png`. Test-set R², RMSE and MAE are in log *S* units.
 
-The two tables below predate that sweep — they are from the original notebook runs, also seed 42. The two agree closely (composition extrapolation 0.4645 against 0.4661, PCA + pretraining + physics 0.1162 against 0.1096) but they are not the same run, so read a number from the table and a number off a figure as two runs, not one. Test-set R², RMSE and MAE are in log *S* units.
+**Ablation.** All eight runs use the grouped-condition split (103 test rows), which holds out whole (temperature, composition) groups and behaves like a random split.
 
-**Ablation, fixed water + 2-propanol holdout (103 test rows):**
+| PCA | Pretraining | Physics head | Features | R² | RMSE | MAE |
+|---|---|---|---|---|---|---|
+| no PCA | no | no | 201 | 0.970 | 0.164 | 0.108 |
+| no PCA | no | yes | 201 | 0.985 | 0.117 | 0.078 |
+| no PCA | yes | no | 314 | 0.980 | 0.134 | 0.081 |
+| no PCA | yes | yes | 314 | 0.992 | 0.087 | 0.055 |
+| PCA | no | no | 61 | 0.958 | 0.196 | 0.117 |
+| PCA | no | yes | 61 | 0.980 | 0.136 | 0.080 |
+| PCA | yes | no | 61 | 0.973 | 0.157 | 0.082 |
+| PCA | yes | yes | 61 | 0.985 | 0.116 | 0.068 |
 
-| Configuration | R² | RMSE | MAE |
-|---|---|---|---|
-| No PCA, no pretrain, physics | 0.982 | 0.128 | 0.071 |
-| No PCA, pretrain, physics | **0.986** | 0.114 | 0.094 |
-| PCA, no pretrain, physics | 0.982 | 0.127 | **0.064** |
-| PCA, pretrain, physics | 0.978 | 0.141 | 0.062 |
-| PCA, pretrain, physics (PCA re-fitted on experimental solvents) | 0.982 | 0.128 | 0.102 |
-| No PCA, no pretrain, no physics | 0.969 | 0.169 | 0.116 |
-| No PCA, pretrain, no physics | 0.985 | 0.116 | 0.069 |
-| PCA, no pretrain, no physics | 0.958 | 0.196 | 0.126 |
-| PCA, no pretrain, no physics (PCA from pretraining space) | 0.957 | 0.198 | 0.120 |
-| PCA, pretrain, no physics | 0.975 | 0.150 | 0.094 |
-| Baseline, weighted concatenation | 0.988 | 0.104 | 0.061 |
-| Baseline, weighted sum | 0.969 | 0.169 | 0.116 |
-| Baseline, order-invariant shared encoder | 0.931 | 0.251 | 0.163 |
-
-On this single holdout the configurations are close; the differences between 0.958 and 0.988 are at the level where the split itself, not the architecture, dominates.
+The physics head helps in every pairing, and pretraining helps more than PCA does: the best run keeps the full 314-descriptor space and adds both pretraining and the van 't Hoff head, while the worst switches the head off and compresses to 61 components. The spread between best and worst is 0.087 to 0.196 RMSE, so the switches matter more here than on the old per-pair holdout, but this is still a single seed without error bars.
 
 **Generalization of the final configuration (PCA + pretraining + physics head):**
 
 | Split | Test rows | R² | RMSE | MAE |
 |---|---|---|---|---|
-| Random row split | 99 | 0.987 | 0.112 | 0.089 |
-| Unseen pair: water + 2-propanol | 99 | 0.892 | 0.221 | 0.180 |
-| Unseen pair: water + NMP | 99 | 0.500 | 0.627 | 0.544 |
-| Unseen pair: acetone + toluene | 63 | −0.598 | 0.177 | 0.172 |
-| Temperature interpolation | 77 | **0.995** | 0.058 | 0.033 |
-| Temperature extrapolation | 154 | 0.963 | 0.175 | 0.139 |
-| Composition interpolation | 70 | 0.969 | 0.100 | 0.078 |
-| Composition extrapolation | 132 | 0.799 | 0.588 | 0.343 |
+| Random row split | 103 | 0.989 | 0.103 | 0.058 |
+| Unseen pair: water + 2-propanol | 99 | 0.796 | 0.304 | 0.260 |
+| Unseen pair: water + NMP | 99 | 0.100 | 0.840 | 0.741 |
+| Unseen pair: acetone + toluene | 63 | 0.543 | 0.094 | 0.077 |
+| Temperature interpolation | 77 | 0.991 | 0.081 | 0.035 |
+| Temperature extrapolation | 154 | 0.981 | 0.125 | 0.098 |
+| Composition interpolation | 70 | 0.986 | 0.068 | 0.054 |
+| Composition extrapolation | 132 | 0.875 | 0.465 | 0.254 |
 
-The pattern is the expected one: interpolation is easy, extrapolation in composition and transfer to solvent pairs the model has never seen are not. The acetone + toluene split has negative R² despite a low RMSE, which happens when the held-out block has little variance of its own — RMSE should be read there, not R².
+The pattern is the expected one: interpolation in temperature or composition is easy, extrapolation in composition is not, and a solvent pair the model has never seen is hardest of all — water + NMP drops to R² = 0.10. The acetone + toluene split has a low RMSE but a weak R², which happens when the held-out block has little variance of its own; RMSE should be read there, not R².
+
+**Descriptor-mixing baselines.** `--grid baseline` runs the architectures with PCA, pretraining and the physics head all switched off, so the only thing that changes is where composition mixing happens. The weighted-sum baseline is not in that grid because it is exactly the `no PCA / no pretraining / no physics` row above.
 
 ## Running the models
 
