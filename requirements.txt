@@ -7,6 +7,8 @@ pandas>=2.0
 scikit-learn>=1.3
 matplotlib>=3.7
 
-# Cheminformatics: Mordred descriptors are computed from RDKit molecules
+# Cheminformatics: Mordred descriptors are computed from RDKit molecules.
+# mordredcommunity is the maintained fork; the original `mordred` package does
+# not install against numpy >= 2.
 rdkit>=2023.9
-mordred>=1.2.0
+mordredcommunity>=2.0
